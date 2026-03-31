@@ -32,7 +32,9 @@ export default function BrandsPage() {
 
     try {
       const res = await uploadImage(formData)
-      setForm({ ...form, image: res.data.data.url })
+      // The backend returns { status: true, data: { url: '...' } }
+      const imageUrl = res.data.data.url
+      setForm({ ...form, image: imageUrl })
       showToast('Brand logo uploaded successfully!')
     } catch (err) {
       showToast('Failed to upload logo', 'error')
@@ -103,8 +105,8 @@ export default function BrandsPage() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white">Battery Brands</h1>
-          <p className="text-gray-400 text-xs sm:text-sm mt-0.5">{brands.length} brands total</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-white uppercase tracking-tight">Battery Brands</h1>
+          <p className="text-gray-400 text-xs sm:text-sm mt-0.5">{brands.length} battery brands total</p>
         </div>
         <button onClick={openAdd} className="btn-primary py-2 px-3 text-sm sm:text-base">
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

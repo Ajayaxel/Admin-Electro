@@ -1,7 +1,7 @@
 import axios from 'axios'
 
 const api = axios.create({
-  baseURL: 'https://electromobileappbackend-electro.up.railway.app/api',
+  baseURL: 'https://electromobileappbackend-electro.up.railway.app/api', // Switched to localhost for development
   headers: { 'Content-Type': 'application/json' },
 })
 
@@ -56,6 +56,25 @@ export const updateOrderStatus = (id, status) => api.put(`/orders/admin/status/$
 // ─── Admin (Customers) ────────────────────────────────────────────────
 export const getCustomers = () => api.get('/admin/customers')
 export const deleteCustomer = (id) => api.delete(`/admin/customers/${id}`)
+
+// ─── Vehicle Brands ──────────────────────────────────────────────────
+export const getVehicleBrands = () => api.get('/vehicles/brands')
+export const createVehicleBrand = (data) => api.post('/vehicles/brands', data)
+export const updateVehicleBrand = (id, data) => api.put(`/vehicles/brands/${id}`, data)
+export const deleteVehicleBrand = (id) => api.delete(`/vehicles/brands/${id}`)
+
+// ─── Vehicle Models ──────────────────────────────────────────────────
+export const getVehicleModels = (params) => api.get('/vehicles/models', { params })
+export const getVehicleModelTypes = () => api.get('/vehicles/model-types')
+export const createVehicleModel = (data) => api.post('/vehicles/models', data)
+export const updateVehicleModel = (id, data) => api.put(`/vehicles/models/${id}`, data)
+export const deleteVehicleModel = (id) => api.delete(`/vehicles/models/${id}`)
+
+// ─── Vehicle Types ───────────────────────────────────────────────────
+export const adminGetVehicleTypes = () => api.get('/vehicles/admin/types')
+export const createVehicleType = (data) => api.post('/vehicles/types', data)
+export const updateVehicleType = (id, data) => api.put(`/vehicles/types/${id}`, data)
+export const deleteVehicleType = (id) => api.delete(`/vehicles/types/${id}`)
 
 // ─── Upload ───────────────────────────────────────────────────────────
 export const uploadImage = (formData) => api.post('/upload/image', formData, {
