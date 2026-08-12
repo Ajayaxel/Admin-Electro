@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { getVehicleBrands, createVehicleBrand, updateVehicleBrand, deleteVehicleBrand, uploadImage } from '../api/api'
+import { getVehicleBrands, createVehicleBrand, updateVehicleBrand, deleteVehicleBrand, uploadImage, adminGetVehicleTypes } from '../api/api'
 import { Modal, ConfirmModal, Toast, Spinner } from '../components/UI'
 
-const empty = { name: '', image: '' }
+const empty = { name: '', image: '', types: [] }
 
 export default function VehicleBrandsPage() {
   const [brands, setBrands] = useState([])
+  const [types, setTypes] = useState([])
   const [loading, setLoading] = useState(true)
   const [modal, setModal] = useState(null)       // 'add' | 'edit'
   const [confirm, setConfirm] = useState(null)   // { id, name }
@@ -41,32 +42,50 @@ export default function VehicleBrandsPage() {
     }
   }
 
-  const load = () => {
+  const load = async () => {
     setLoading(true)
-    getVehicleBrands()
-      .then((res) => {
-        setBrands(res.data.data)
-      })
-      .catch(() => showToast('Failed to load vehicle brands', 'error'))
-      .finally(() => setLoading(false))
+    try {
+        const [brandsRes, typesRes] = await Promise.all([
+            getVehicleBrands(),
+            adminGetVehicleTypes()
+        ])
+        setBrands(brandsRes.data.data)
+        setTypes(typesRes.data.data)
+    } catch (err) {
+        showToast('Failed to load data', 'error')
+    } finally {
+        setLoading(false)
+    }
   }
 
   useEffect(() => { load() }, [])
 
   const openAdd = () => { setForm(empty); setError(''); setModal('add') }
-  const openEdit = (brand) => { setForm({ name: brand.name, image: brand.image || brand.logo, id: brand.id }); setError(''); setModal('edit') }
+  const openEdit = (brand) => { 
+    setForm({ 
+        name: brand.name, 
+        image: brand.image || brand.logo, 
+        types: brand.types || [],
+        id: brand.id 
+    }); 
+    setError(''); 
+    setModal('edit') 
+  }
   const closeModal = () => { setModal(null); setForm(empty) }
 
   const handleSave = async () => {
     setError('')
     if (!form.name || !form.image) { setError('Both name and logo are required'); return }
+    if (!form.types || form.types.length === 0) { setError('Please select at least one vehicle type'); return }
+    
     setSaving(true)
     try {
+      const payload = { name: form.name, image: form.image, types: form.types }
       if (modal === 'add') {
-        await createVehicleBrand({ name: form.name, image: form.image })
+        await createVehicleBrand(payload)
         showToast('Vehicle Brand added successfully!')
       } else {
-        await updateVehicleBrand(form.id, { name: form.name, image: form.image })
+        await updateVehicleBrand(form.id, payload)
         showToast('Vehicle Brand updated!')
       }
       load(); closeModal()
@@ -153,9 +172,13 @@ export default function VehicleBrandsPage() {
                     </button>
                  </div>
                  
-                 <div className="flex flex-col items-end group-hover:opacity-0 transition-opacity duration-300">
+                  <div className="flex flex-col items-end group-hover:opacity-0 transition-opacity duration-300">
                     <h3 className="text-white font-bold text-lg leading-none mb-1">{brand.name}</h3>
-                    <span className="text-[10px] text-gray-500 uppercase tracking-widest font-black">Brand</span>
+                    <div className="flex flex-wrap justify-end gap-1">
+                        {(brand.types || []).map(t => (
+                            <span key={t} className="text-[8px] text-primary/70 bg-primary/5 px-1 rounded border border-primary/20 uppercase font-black">{t}</span>
+                        ))}
+                    </div>
                  </div>
                </div>
             </div>
@@ -171,6 +194,32 @@ export default function VehicleBrandsPage() {
               <label className="label">Brand Name</label>
               <input className="input" placeholder="e.g. BMW" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </div>
+            
+            <div>
+                <label className="label">Associated Vehicle Types</label>
+                <div className="grid grid-cols-2 gap-2 p-3 bg-white/5 rounded-xl border border-white/10">
+                    {types.map(t => (
+                        <label key={t.id} className="flex items-center gap-2 cursor-pointer group">
+                            <input 
+                                type="checkbox" 
+                                className="w-4 h-4 rounded border-white/10 bg-white/5 text-primary focus:ring-primary/20 accent-primary"
+                                checked={form.types.includes(t.id)}
+                                onChange={(e) => {
+                                    const checked = e.target.checked;
+                                    setForm(prev => ({
+                                        ...prev,
+                                        types: checked 
+                                            ? [...prev.types, t.id]
+                                            : prev.types.filter(tid => tid !== t.id)
+                                    }))
+                                }}
+                            />
+                            <span className={`text-xs ${form.types.includes(t.id) ? 'text-white font-bold' : 'text-gray-500'} group-hover:text-primary transition-colors`}>{t.name}</span>
+                        </label>
+                    ))}
+                </div>
+            </div>
+
             <div>
               <label className="label">Brand Logo URL</label>
               <div className="flex gap-2">

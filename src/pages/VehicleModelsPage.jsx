@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react'
-import { getVehicleModels, createVehicleModel, updateVehicleModel, deleteVehicleModel, getVehicleBrands, getVehicleModelTypes, uploadImage } from '../api/api'
+import { getVehicleModels, createVehicleModel, updateVehicleModel, deleteVehicleModel, getVehicleBrands, getVehicleModelTypes, getVehicleCategories, uploadImage } from '../api/api'
 import { Modal, ConfirmModal, Toast, Spinner } from '../components/UI'
 
-const empty = { name: '', brand_id: '', type: 'sedan', image: '', status: 'active' }
+const empty = { name: '', brand_id: '', type: '', category: '', image: '', status: 'active' }
 
 export default function VehicleModelsPage() {
   const [models, setModels] = useState([])
   const [brands, setBrands] = useState([])
   const [types, setTypes] = useState([])
+  const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
   const [modal, setModal] = useState(null)       // 'add' | 'edit'
   const [confirm, setConfirm] = useState(null)   // { id, name }
   const [form, setForm] = useState(empty)
+  const [isCustomType, setIsCustomType] = useState(false)
+  const [isCustomCategory, setIsCustomCategory] = useState(false)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -63,24 +66,63 @@ export default function VehicleModelsPage() {
 
   useEffect(() => { load() }, [])
 
-  const openAdd = () => { setForm(empty); setError(''); setModal('add') }
+  useEffect(() => {
+    if (!form.type) {
+      setCategories([])
+      return
+    }
+
+    if (isCustomType) {
+      setCategories([])
+      return
+    }
+
+    getVehicleCategories({ vehicle_type: form.type })
+      .then((res) => {
+        const fetched = res.data.data || []
+        setCategories(fetched)
+        if (form.category && !fetched.some((c) => c.id === form.category)) {
+          setIsCustomCategory(true)
+        }
+      })
+      .catch(() => setCategories([]))
+  }, [form.type, isCustomType])
+
+  const openAdd = () => {
+    setForm(empty)
+    setIsCustomType(false)
+    setIsCustomCategory(false)
+    setError('')
+    setModal('add')
+  }
   const openEdit = (model) => { 
+    const availableTypeIds = types.map(t => t.id)
+    const currentCategory = model.category || ''
+    const currentType = model.type || ''
     setForm({ 
         id: model.id, 
         name: model.name, 
         brand_id: model.brand_id, 
-        type: model.type, 
+        type: currentType, 
+        category: currentCategory,
         image: model.image, 
         status: model.status || 'active' 
     }); 
+    setIsCustomType(!!currentType && !availableTypeIds.includes(currentType))
+    setIsCustomCategory(false)
     setError(''); 
     setModal('edit') 
   }
-  const closeModal = () => { setModal(null); setForm(empty) }
+  const closeModal = () => {
+    setModal(null)
+    setIsCustomType(false)
+    setIsCustomCategory(false)
+    setForm(empty)
+  }
 
   const handleSave = async () => {
     setError('')
-    if (!form.name || !form.brand_id || !form.type) { 
+    if (!form.name || !form.brand_id || !form.type || !form.category) { 
         setError('All fields are required'); 
         return 
     }
@@ -192,7 +234,12 @@ export default function VehicleModelsPage() {
               <div className="p-5 flex flex-col flex-1 bg-surface-dark/50 border-t border-white/5">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[10px] text-primary uppercase font-black tracking-widest">{getBrandName(model.brand_id)}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-white/5 text-[9px] text-gray-400 border border-white/5 uppercase font-bold">{model.type}</span>
+                  <div className="flex gap-1">
+                    <span className="px-2 py-0.5 rounded-full bg-white/5 text-[9px] text-gray-400 border border-white/5 uppercase font-bold">{model.type}</span>
+                    {model.category && (
+                      <span className="px-2 py-0.5 rounded-full bg-primary/10 text-[9px] text-primary border border-primary/20 uppercase font-bold">{model.category}</span>
+                    )}
+                  </div>
                 </div>
                 <h3 className="text-white font-bold text-base truncate">{model.name}</h3>
               </div>
@@ -206,40 +253,116 @@ export default function VehicleModelsPage() {
         <Modal title={modal === 'add' ? 'Add Vehicle Model' : 'Edit Model'} onClose={closeModal}>
           <div className="space-y-4">
             <div>
-              <label className="label">Brand</label>
-              <select 
-                className="input cursor-pointer" 
-                value={form.brand_id} 
-                onChange={(e) => setForm({ ...form, brand_id: e.target.value })}
-              >
-                <option value="">Select Brand</option>
-                {brands.map(b => (
-                  <option key={b.id} value={b.id}>{b.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="label">Model Name</label>
-              <input className="input" placeholder="e.g. iX xDrive40" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </div>
-            <div>
-              <label className="label">Vehicle Type</label>
-              <div className="flex gap-4">
+              <label className="label">1. Select Vehicle Type</label>
+              <div className="flex flex-wrap gap-3 p-3 bg-white/5 rounded-xl border border-white/10">
                 {types.map(t => (
-                  <label key={t.id} className="flex items-center gap-2 cursor-pointer text-white text-sm">
+                  <label key={t.id} className="flex items-center gap-2 cursor-pointer group">
                     <input 
                         type="radio" 
                         name="type" 
                         value={t.id} 
                         checked={form.type === t.id} 
-                        onChange={(e) => setForm({ ...form, type: e.target.value })}
+                        onChange={(e) => {
+                            setIsCustomType(false)
+                            setForm({ ...form, type: e.target.value, brand_id: '' }) // Reset brand when type changes
+                        }}
                         className="w-4 h-4 accent-primary"
                     />
-                    {t.name}
+                    <span className={`text-sm ${form.type === t.id ? 'text-primary font-bold' : 'text-gray-400'} group-hover:text-primary transition-colors`}>{t.name}</span>
                   </label>
                 ))}
+                <label className="flex items-center gap-2 cursor-pointer group">
+                  <input
+                    type="radio"
+                    name="type"
+                    value="__custom__"
+                    checked={isCustomType}
+                    onChange={() => {
+                      setIsCustomType(true)
+                      setForm({ ...form, type: '', brand_id: '' })
+                    }}
+                    className="w-4 h-4 accent-primary"
+                  />
+                  <span className={`text-sm ${isCustomType ? 'text-primary font-bold' : 'text-gray-400'} group-hover:text-primary transition-colors`}>Custom...</span>
+                </label>
               </div>
             </div>
+            {isCustomType && (
+              <div>
+                <label className="label">Custom Vehicle Type</label>
+                <input
+                  className="input"
+                  placeholder="e.g. monster truck"
+                  value={form.type}
+                  onChange={(e) => setForm({ ...form, type: e.target.value })}
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="label">
+                2. Select Brand {form.type && `(${types.find(t => t.id === form.type)?.name || form.type})`}
+              </label>
+              <select 
+                className={`input cursor-pointer ${!form.type ? 'opacity-50 pointer-events-none' : ''}`} 
+                value={form.brand_id} 
+                onChange={(e) => setForm({ ...form, brand_id: e.target.value })}
+                disabled={!form.type}
+              >
+                <option value="">{form.type ? 'Choose Brand' : 'Select Type First'}</option>
+                {brands
+                  .filter(b => {
+                    if (!form.type) return false
+                    if (isCustomType) return true
+                    return b.types && b.types.includes(form.type)
+                  })
+                  .map(b => (
+                    <option key={b.id} value={b.id}>{b.name}</option>
+                  ))
+                }
+              </select>
+              {form.type && !isCustomType && brands.filter(b => b.types && b.types.includes(form.type)).length === 0 && (
+                <p className="text-[10px] text-red-400 mt-1">No brands found for this vehicle type. Add brands for this type first.</p>
+              )}
+            </div>
+
+            <div>
+              <label className="label">3. Model Name</label>
+              <input className="input" placeholder="e.g. BMW M5" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </div>
+            <div>
+              <label className="label">4. Vehicle Category</label>
+              <select
+                className="input cursor-pointer"
+                value={isCustomCategory ? '__custom__' : form.category}
+                onChange={(e) => {
+                  if (e.target.value === '__custom__') {
+                    setIsCustomCategory(true)
+                    setForm({ ...form, category: '' })
+                    return
+                  }
+                  setIsCustomCategory(false)
+                  setForm({ ...form, category: e.target.value })
+                }}
+              >
+                <option value="">Choose Category</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>{category.name}</option>
+                ))}
+                <option value="__custom__">Custom...</option>
+              </select>
+            </div>
+            {isCustomCategory && (
+              <div>
+                <label className="label">Custom Category Name</label>
+                <input
+                  className="input"
+                  placeholder="e.g. crossover"
+                  value={form.category}
+                  onChange={(e) => setForm({ ...form, category: e.target.value })}
+                />
+              </div>
+            )}
             <div>
               <label className="label">Model Image URL (Optional)</label>
               <div className="flex gap-2">

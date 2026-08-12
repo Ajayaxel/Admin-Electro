@@ -11,6 +11,7 @@ import BannersPage from './pages/BannersPage'
 import VehicleModelsPage from './pages/VehicleModelsPage'
 import VehicleBrandsPage from './pages/VehicleBrandsPage'
 import VehicleTypesPage from './pages/VehicleTypesPage'
+import VehicleCategoriesPage from './pages/VehicleCategoriesPage'
 import Sidebar from './components/Sidebar'
 
 function AdminLayout({ onLogout }) {
@@ -66,6 +67,7 @@ function AdminLayout({ onLogout }) {
             <Route path="/banners" element={<BannersPage />} />
             <Route path="/vehicle-brands" element={<VehicleBrandsPage />} />
             <Route path="/vehicle-types" element={<VehicleTypesPage />} />
+            <Route path="/vehicle-categories" element={<VehicleCategoriesPage />} />
             <Route path="/vehicle-models" element={<VehicleModelsPage />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>

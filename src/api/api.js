@@ -1,7 +1,7 @@
 import axios from 'axios'
 
 const api = axios.create({
-  baseURL: 'https://electromobileappbackend-electro.up.railway.app/api', // Switched to localhost for development
+  baseURL: 'https://electromobileappbackend-production.up.railway.app/api', // Switched to localhost for development
   headers: { 'Content-Type': 'application/json' },
 })
 
@@ -75,6 +75,13 @@ export const adminGetVehicleTypes = () => api.get('/vehicles/admin/types')
 export const createVehicleType = (data) => api.post('/vehicles/types', data)
 export const updateVehicleType = (id, data) => api.put(`/vehicles/types/${id}`, data)
 export const deleteVehicleType = (id) => api.delete(`/vehicles/types/${id}`)
+
+// ─── Vehicle Categories ───────────────────────────────────────────────
+export const getVehicleCategories = (params) => api.get('/vehicles/categories', { params })
+export const adminGetVehicleCategories = () => api.get('/vehicles/admin/categories')
+export const createVehicleCategory = (data) => api.post('/vehicles/categories', data)
+export const updateVehicleCategory = (id, data) => api.put(`/vehicles/categories/${id}`, data)
+export const deleteVehicleCategory = (id) => api.delete(`/vehicles/categories/${id}`)
 
 // ─── Upload ───────────────────────────────────────────────────────────
 export const uploadImage = (formData) => api.post('/upload/image', formData, {
